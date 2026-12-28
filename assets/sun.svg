@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 760 300" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#ffac7a"/><stop offset="1" stop-color="#ffe4af"/></linearGradient>
+ <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ff5b34"/><stop offset="1" stop-color="#ff914a"/></linearGradient>
+ <filter id="grain"><feTurbulence baseFrequency=".67" numOctaves="3" stitchTiles="stitch"/></filter>
+ <path id="pine" d="M0 0l-3 10 2-1-6 10 4-2-6 11 5-2-9 13 6-2-7 11 9-3-12 15 15-4v10h4V56l15 4-10-13 8 2-9-13 8 3-10-13 5 2-6-10 5 2L1 8l3 2Z"/>
+ <path id="bird" d="M0 0q12-3 19 6Q23-7 37-9Q23-3 20 12Q13 3 0 0"/>
+</defs>
+<path fill="url(#sky)" d="M0 0h760v300H0z"/>
+<circle cx="488" cy="111" r="85" fill="url(#sun)"/>
+<path fill="#fff1cd" opacity=".8" d="M0 89l67-2 48-5 72 2 89 6H0M356 64l75-4 60 4zM560 112l75-7 125 2v5z"/>
+<path fill="#ff8758" d="M0 75Q74 66 137 98T278 145L369 101Q421 106 451 138T567 131Q668 51 760 69V300H0"/>
+<path fill="#ed633e" d="M0 51Q46 66 105 102Q150 127 217 139L363 175Q438 178 502 146Q591 91 649 110L760 65V300H0"/>
+<path fill="#ac4750" d="M0 73Q62 90 116 142T267 193Q373 213 461 183T586 160Q673 165 760 98V300H0"/>
+<path fill="#553957" d="M760 97Q689 162 630 172Q553 174 500 198L390 238H0V126Q38 102 110 147Q222 224 356 229Q503 244 571 220L760 156"/>
+<path fill="#243254" d="M0 125Q78 116 173 189Q250 243 385 246Q591 274 760 170V300H0"/>
+<g fill="#182741">
+ <path d="M0 200Q90 213 171 247T403 280Q515 280 628 225Q678 199 760 187V300H0"/>
+ <use xlink:href="#pine" transform="translate(9 61) scale(2.9)"/><use xlink:href="#pine" transform="translate(47 122) scale(2)"/><use xlink:href="#pine" transform="translate(78 86) scale(2.9)"/><use xlink:href="#pine" transform="translate(112 154) scale(1.7)"/><use xlink:href="#pine" transform="translate(141 197)"/><use xlink:href="#pine" transform="translate(157 175) scale(1.6)"/><use xlink:href="#pine" transform="translate(194 214)"/><use xlink:href="#pine" transform="translate(222 224)"/><use xlink:href="#pine" transform="translate(730 73) scale(2.5)"/><use xlink:href="#pine" transform="translate(688 132) scale(1.5)"/><use xlink:href="#pine" transform="translate(666 124) scale(1.8)"/><use xlink:href="#pine" transform="translate(639 164) scale(1.3)"/><use xlink:href="#pine" transform="translate(601 195)"/><use xlink:href="#pine" transform="translate(577 202)"/><use xlink:href="#pine" transform="translate(550 226)"/>
+ <use xlink:href="#bird" transform="translate(237 59) rotate(6)"/><use xlink:href="#bird" transform="translate(301 42) scale(.66)"/><use xlink:href="#bird" transform="translate(284 84) rotate(12) scale(.45)"/>
+</g>
+<path filter="url(#grain)" opacity=".15" d="M0 0h760v300H0z"/>
+</svg>
