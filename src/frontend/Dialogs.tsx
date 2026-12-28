@@ -3,7 +3,7 @@ import {ArrowLeft, ArrowRight, Check, ChevronRight, CirclePlus, Download, FileUp
 import {colors, demoPeople, link, roles, type Board, type DialogState, type Directory, type Lane, type Person, type Role, type Submit, type Task} from './api'
 import {Avatar, CopyButton, Modal, ThemeToggle} from './ui'
 import {TagManager, TaskTagPicker, TaskTags} from './Tags'
-import {Gallery, Upload, usePictures, withImages} from './Images'
+import {Gallery, Upload, useImageDrop, usePictures, useTaskDropGuard, withImages} from './Images'
 import {Archive} from './Archive'
 
 type Props = {
@@ -66,6 +66,8 @@ function TaskForm({board,modal,change,close,busy}:{board:Board;modal:DialogState
   const [body,setBody] = useState('')
   const taskImages=usePictures()
   const noteImages=usePictures()
+  useTaskDropGuard()
+  const commentDrop=useImageDrop(noteImages)
   const canSend = !busy && !noteImages.loading && !!(body.trim() || noteImages.files.length)
   const canEdit = board.role==='editor'
   const comments = board.comments.filter(c=>c.card===initial?.id)
@@ -121,7 +123,7 @@ function TaskForm({board,modal,change,close,busy}:{board:Board;modal:DialogState
       e.preventDefault()
       if(canSend)change('comment',withImages({card:card.id,body},noteImages.files),()=>{setBody('');noteImages.setFiles([]);noteImages.setError('')})
     }}>
-      <div className="row"><textarea rows={2} placeholder="Написать комментарий…" value={body} maxLength={4000} onChange={e=>setBody(e.target.value)}
+      <div className="row"><textarea {...commentDrop} rows={2} placeholder="Написать комментарий…" value={body} maxLength={4000} onChange={e=>setBody(e.target.value)}
         onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault(); if(canSend)e.currentTarget.form?.requestSubmit()}}}/>
       <button className="primary" disabled={!canSend} aria-label="Отправить комментарий"><Send/></button></div>
       <Upload state={noteImages} board={board.id} label="Изображения комментария"/>

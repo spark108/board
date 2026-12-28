@@ -327,9 +327,15 @@ dialog::backdrop{background:#1b223755;backdrop-filter:blur(3px)}
 /* Attachments */
 .upload,.comment-box{display:grid;gap:10px;min-width:0}
 .upload input[hidden]{display:none}
-.upload .row{flex-wrap:wrap}
-.attach{font-size:13px;color:var(--sub)}
-.attach:hover{color:var(--accent)}
+.upload{border-radius:10px}
+.attach{width:100%;padding:11px 12px;border:1px dashed var(--muted);border-radius:10px;font-size:13px;gap:9px}
+.attach>*{pointer-events:none}
+.attach svg,.attach:hover:not(:disabled){color:var(--accent)}
+.attach:hover:not(:disabled){border-color:var(--accent)}
+.drop-hint{color:var(--sub);font-weight:420}
+.upload[data-file-over] .attach{border-color:transparent;color:var(--accent)}
+.upload[data-file-over],.comment-box>.row textarea[data-file-over]{outline:2px dashed var(--accent);outline-offset:1px;background:color-mix(in srgb,var(--accent) 10%,var(--surface,white));border-color:transparent}
+@media(pointer:coarse),(max-width:560px){.drop-hint{display:none}}
 .comment-box>.row{flex-wrap:nowrap}
 .gallery{display:flex;flex-wrap:wrap;gap:9px}
 .note .gallery{margin-top:7px}

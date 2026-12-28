@@ -1,4 +1,4 @@
-import {createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
+import {createContext, useContext, useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode} from 'react'
 import {ChevronLeft, ChevronRight, ImagePlus, X} from 'lucide-react'
 import {picture, type Board} from './api'
 
@@ -50,6 +50,53 @@ export function usePictures() {
   return {files,setFiles,loading,error,setError,add}
 }
 
+function hasFiles(transfer:DataTransfer|null) {
+  return transfer?.types.includes('Files') || !!transfer?.files.length
+}
+
+// Keep a missed drop from opening the file in place of the unsaved task.
+export function useTaskDropGuard() {
+  useEffect(()=>{
+    function guard(e:DragEvent) {
+      if (e.defaultPrevented || !hasFiles(e.dataTransfer)) return
+      e.preventDefault()
+      if (e.dataTransfer) e.dataTransfer.dropEffect='none'
+    }
+    window.addEventListener('dragover',guard)
+    window.addEventListener('drop',guard)
+    return ()=>{
+      window.removeEventListener('dragover',guard)
+      window.removeEventListener('drop',guard)
+    }
+  },[])
+}
+
+export function useImageDrop(state:ReturnType<typeof usePictures>, count=0) {
+  const [active,setActive]=useState(false)
+  function drag(e:ReactDragEvent<HTMLElement>) {
+    if (!hasFiles(e.dataTransfer)) return
+    e.preventDefault()
+    const enabled=!state.loading && !e.currentTarget.closest('fieldset:disabled')
+    e.dataTransfer.dropEffect=enabled?'copy':'none'
+    setActive(enabled)
+  }
+  return {
+    'data-file-over':active || undefined,
+    onDragEnter:drag,
+    onDragOver:drag,
+    onDragLeave(e:ReactDragEvent<HTMLElement>) {
+      if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return
+      setActive(false)
+    },
+    onDrop(e:ReactDragEvent<HTMLElement>) {
+      setActive(false)
+      if (!hasFiles(e.dataTransfer)) return
+      e.preventDefault()
+      if (!e.currentTarget.closest('fieldset:disabled')) void state.add(Array.from(e.dataTransfer.files),count)
+    }
+  }
+}
+
 function Thumbnail({file}:{file:File}) {
   const [src,setSrc]=useState('')
   useEffect(()=>{
@@ -62,20 +109,22 @@ function Thumbnail({file}:{file:File}) {
 
 export function Upload({state,board,ids=[],keep,label}:{state:ReturnType<typeof usePictures>;board:number;ids?:number[];keep?:(ids:number[])=>void;label:string}) {
   const input = useRef<HTMLInputElement>(null)
-  return <div className="upload">
+  const drop = useImageDrop(state,ids.length)
+  return <div className="upload" {...drop}>
     <input ref={input} hidden type="file" aria-label={label} multiple accept="image/jpeg,image/png,image/webp" onChange={e=>{
       state.add(Array.from(e.target.files || []),ids.length)
       e.target.value=''
     }}/>
-    <div className="row">
-      <button className="attach" type="button" disabled={state.loading || ids.length+state.files.length>=6} onClick={()=>input.current?.click()}><ImagePlus/>{state.loading?'Подготовка…':'Прикрепить изображения'}</button>
+    <button className="attach" type="button" aria-label="Прикрепить изображения" disabled={state.loading || ids.length+state.files.length>=6} onClick={()=>input.current?.click()}>
+      <ImagePlus/>
+      <span className="grow">{state.loading?'Подготовка…':drop['data-file-over']?'Отпустите, чтобы прикрепить':<>Прикрепить изображения<span className="drop-hint"> · Перетащите файлы сюда</span></>}</span>
       <small>JPEG, PNG, WebP</small>
-    </div>
+    </button>
     {(state.files.length+ids.length)>0 && <div className="gallery">
       {ids.map(id=><div key={id}><img alt="Вложение" src={picture(board,id)}/><button type="button" title="Убрать изображение" onClick={()=>keep?.(ids.filter(i=>i!==id))}><X/></button></div>)}
       {state.files.map((file,i)=><div key={i}><Thumbnail file={file}/><button type="button" title="Убрать изображение" onClick={()=>{state.setFiles(state.files.filter(f=>f!==file));state.setError('')}}><X/></button></div>)}
     </div>}
-    {state.error && <div className="error">{state.error}</div>}
+    {state.error && <div className="error" role="alert">{state.error}</div>}
   </div>
 }
 
