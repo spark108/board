@@ -44,7 +44,7 @@ denied(410,fn()=>$b->respond(3,'join',['invite'=>$direct['id']]),'personal invit
 $b->respond(2,'join',['invite'=>$direct['id']]);
 denied(410,fn()=>$b->respond(2,'join',['invite'=>$direct['id']]),'personal invitation single use');
 $action = fn($user,$action,$data=[])=>$db->atomic(fn()=>$b->change($user,$id,$action,$data));
-foreach (['move','comment','add-lane','edit-card','delete-board','link','delegate'] as $name) {
+foreach (['move','comment','add-lane','move-lane','edit-lane','edit-card','delete-board','link','delegate'] as $name) {
     denied(403,fn()=>$action(2,$name),'viewer cannot '.$name);
 }
 $action(1,'delegate',['user'=>2,'allow'=>true]);
@@ -79,6 +79,18 @@ denied(422,fn()=>$action(4,'add-card',['lane'=>$lane,'title'=>'invalid','due'=>'
 $a = $action(4,'add-card',['lane'=>$lane,'title'=>'First'])['id'];
 $c = $action(4,'add-card',['lane'=>$lane,'title'=>'Second'])['id'];
 check(array_column($b->view(1,$id)['cards'],'id')===[$c,$a],'new cards on top');
+$order = array_column($lanes, 'id');
+$action(4,'move-lane',['lane'=>$lane,'target'=>$target]);
+$after = $b->view(3,$id);
+check(array_column($after['lanes'],'id')===[...array_slice($order,1),$lane], 'editor moves first lane to end for everyone');
+check(array_column($after['cards'],'lane')===[$lane,$lane], 'lane move keeps cards attached');
+denied(409,fn()=>$action(4,'move-lane',['lane'=>$lane,'target'=>$foreign]),'foreign lane is not a valid destination');
+denied(404,fn()=>$action(4,'move-lane',['lane'=>$foreign,'target'=>$lane]),'foreign lane cannot be moved');
+$action(1,'edit-lane',['lane'=>$lane,'target'=>$order[1],'name'=>'First','color'=>'blue']);
+check(array_column($b->view(4,$id)['lanes'],'id')===$order, 'owner moves lane back in settings');
+$action(4,'delete-lane',['lane'=>$order[2]]);
+$action(4,'move-lane',['lane'=>$target,'target'=>$order[1]]);
+check(array_column($b->view(1,$id)['lanes'],'id')===[$lane,$target,$order[1],$order[3]],'lane order handles gaps after deletion');
 $move = ['card'=>$c,'version'=>1];
 denied(404,fn()=>$action(4,'move',$move+['lane'=>$foreign]),'cross-board move prevented');
 $action(4,'move',$move+['lane'=>$target]);

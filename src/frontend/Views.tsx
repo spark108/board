@@ -1,6 +1,8 @@
 import {useState, useMemo, type CSSProperties} from 'react'
-import {DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent} from '@dnd-kit/core'
-import {CalendarDays, ChevronLeft, ChevronRight, Ellipsis, MessageSquare, Plus, Paperclip} from 'lucide-react'
+import {DndContext, DragOverlay, MouseSensor, TouchSensor, closestCenter, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent} from '@dnd-kit/core'
+import {SortableContext, horizontalListSortingStrategy, useSortable} from '@dnd-kit/sortable'
+import {CSS} from '@dnd-kit/utilities'
+import {CalendarDays, ChevronLeft, ChevronRight, Ellipsis, GripVertical, MessageSquare, Plus, Paperclip} from 'lucide-react'
 import {dateText, day, picture, type Board, type DialogState, type Lane, type Task} from './api'
 import {Avatar, Tag} from './ui'
 import {useGallery} from './Images'
@@ -8,6 +10,7 @@ import {useGallery} from './Images'
 type Props = {
   board:Board; tasks:Task[]; show:(modal:DialogState)=>void; mode:string
   move:(card:Task,lane:number,before:number|null)=>void
+  moveLane:(lane:number,target:number)=>void
 }
 type Context = Props & {editable:boolean; counts:Map<number,number>}
 
@@ -48,15 +51,25 @@ function Card({ctx,task}:{ctx:Context;task:Task}) {
   </div>
 }
 function Column({ctx,lane}:{ctx:Context;lane:Lane}) {
-  const {setNodeRef,isOver} = useDroppable({id:'l'+lane.id,disabled:!ctx.editable})
+  const movable = ctx.editable && ctx.board.lanes.length>1
+  const {setNodeRef,setActivatorNodeRef,activeIndex,isOver,isDragging,transform,transition,listeners} = useSortable({
+    id:'l'+lane.id, disabled:{draggable:!movable,droppable:!ctx.editable}
+  })
   const group = ctx.tasks.filter(t=>t.lane===lane.id)
   const add = ()=>ctx.show({kind:'card',lane})
-  return <section ref={setNodeRef} aria-label={lane.name} className={'lane'+(isOver?' over':'')}>
+  const settings = ()=>ctx.show({kind:'lane',lane})
+  const style = {transform:CSS.Translate.toString(transform && {...transform,y:0}),transition}
+  return <section ref={setNodeRef} style={style} aria-label={lane.name}
+    className={'lane'+(isOver && activeIndex<0?' over':'')+(isDragging?' moving-lane':'')}>
     <div className="lane-head">
-      <span className={'dot '+lane.color}/><h3 title={lane.name}>{lane.name}</h3><span className="count">{group.length}</span>
+      <div className={'lane-heading'+(movable?' movable':'')} ref={setActivatorNodeRef} {...listeners}>
+        <span className={'dot '+lane.color}/>
+        <h3 title={lane.name}>{lane.name}</h3><span className="count">{group.length}</span>
+        {movable && <button className="grip" title={'Переместить столбец — '+lane.name} onClick={settings}><GripVertical/></button>}
+      </div>
       {ctx.editable && <div className="row end">
         <button className="icon" title={'Добавить задачу — '+lane.name} onClick={add}><Plus/></button>
-        <button className="icon" title={'Настройки столбца — '+lane.name} onClick={()=>ctx.show({kind:'lane',lane})}><Ellipsis/></button>
+        <button className="icon" title={'Настройки столбца — '+lane.name} onClick={settings}><Ellipsis/></button>
       </div>}
     </div>
     {group.map(task=><Card ctx={ctx} task={task} key={task.id}/>)}
@@ -67,11 +80,17 @@ function Kanban({ctx}:{ctx:Context}) {
   const [active,setActive] = useState<Task>()
   const sensors = useSensors(useSensor(MouseSensor,{activationConstraint:{distance:6}}),
     useSensor(TouchSensor,{activationConstraint:{delay:230,tolerance:7}}))
-  const {board,show,move,editable} = ctx
+  const {board,show,move,moveLane,editable} = ctx
+  const laneIds = useMemo(()=>board.lanes.map(l=>'l'+l.id),[board.lanes])
   function end(e:DragEndEvent) {
     setActive(undefined)
-    if (!active || !e.over) return
+    if (!e.over) return
     const to = String(e.over.id)
+    if (typeof e.active.id==='string') {
+      if (e.active.id!==to && laneIds.includes(to)) moveLane(Number(e.active.id.slice(1)),Number(to.slice(1)))
+      return
+    }
+    if (!active) return
     const target = board.cards.find(c=>to==='c'+c.id)
     if (target?.id===active.id) return
     const lane = target?.lane ?? Number(to.slice(1))
@@ -87,12 +106,17 @@ function Kanban({ctx}:{ctx:Context}) {
     move(active,lane,before)
   }
   return <DndContext sensors={sensors} collisionDetection={args=>{
+    if (typeof args.active.id==='string') {
+      return closestCenter({...args,droppableContainers:args.droppableContainers.filter(c=>String(c.id).startsWith('l'))})
+    }
     const hits=pointerWithin(args)
     const card=hits.find(h=>String(h.id).startsWith('c'))
     return card?[card]:hits
   }} onDragStart={e=>setActive(board.cards.find(c=>c.id===e.active.id))} onDragCancel={()=>setActive(undefined)} onDragEnd={end}>
     <div className="columns" style={{'--lanes':Math.min(4,board.lanes.length || 1)} as CSSProperties}>
-      {board.lanes.map(l=><Column ctx={ctx} lane={l} key={l.id}/>)}
+      <SortableContext items={laneIds} strategy={horizontalListSortingStrategy}>
+        {board.lanes.map(l=><Column ctx={ctx} lane={l} key={l.id}/>)}
+      </SortableContext>
       {editable && <button className="add-lane soft" onClick={()=>show({kind:'lane'})}><Plus/>Добавить столбец</button>}
     </div>
     <DragOverlay dropAnimation={null}>{active && <div className="card floating"><CardBody ctx={ctx} task={active}/></div>}</DragOverlay>

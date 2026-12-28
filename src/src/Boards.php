@@ -121,8 +121,15 @@ final class Boards
                     $this->db->run('INSERT INTO lanes(board,name,color,position)
                         SELECT ?,?,?,COALESCE(MAX(position),-1)+1 FROM lanes WHERE board=?', $id, $name, $color, $id);
                 } else {
-                    $this->db->run('UPDATE lanes SET name=?,color=? WHERE id=?', $name, $color, $this->lane($id, $data));
+                    $lane = $this->lane($id, $data);
+                    if (isset($data['target'])) {
+                        $this->moveLane($id, $lane, Input::id($data, 'target'));
+                    }
+                    $this->db->run('UPDATE lanes SET name=?,color=? WHERE id=?', $name, $color, $lane);
                 }
+                break;
+            case 'move-lane':
+                $this->moveLane($id, $this->lane($id, $data), Input::id($data, 'target'));
                 break;
             case 'delete-lane':
                 $lane = $this->lane($id, $data);
@@ -185,6 +192,25 @@ final class Boards
             throw new HttpException(404);
         }
         return $lane;
+    }
+
+    private function moveLane(int $board, int $lane, int $target): void
+    {
+        $positions = array_column($this->db->all(
+            'SELECT id,position FROM lanes WHERE board=? AND id IN (?,?)', $board, $lane, $target
+        ), 'position', 'id');
+        if (!isset($positions[$target])) {
+            throw new HttpException(409, 'Столбец назначения недоступен. Повторите перенос.');
+        }
+        $from = $positions[$lane];
+        $to = $positions[$target];
+        if ($from === $to) {
+            return;
+        }
+        // Only shift the intervening lanes. Deleted lanes can leave gaps in position.
+        $this->db->run('UPDATE lanes SET position=CASE WHEN id=? THEN ? ELSE position+? END
+            WHERE board=? AND position BETWEEN ? AND ?',
+            $lane, $to, $from <=> $to, $board, min($from, $to), max($from, $to));
     }
 
     private function card(int $id, array $data, bool $checkVersion = true): array

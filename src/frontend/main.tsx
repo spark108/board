@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
+import {arrayMove} from '@dnd-kit/sortable'
 import {Bell, CalendarDays, Check, ChevronDown, Columns3, Ellipsis, Globe2, LayoutGrid, List, LoaderCircle, LockKeyhole, Plus, Search, Settings2, SlidersHorizontal, Star, UserPlus, Users, X} from 'lucide-react'
 import {ApiError, api, boardHash, day, demoHash, inviteHash, labels, link, type Board, type DialogState, type Directory, type Session, type Submit, type Task} from './api'
 import {Dialogs} from './Dialogs'
@@ -130,6 +131,7 @@ function App() {
       if (current===epoch.current) await load()
     } catch(e) {
       if (current===epoch.current) {
+        if (path.endsWith('/move-lane') || path.endsWith('/move')) setBoard(board)
         fail(e as Error)
         if(e instanceof ApiError && [403,404,409].includes(e.status)) await load()
       }
@@ -170,6 +172,14 @@ function App() {
     cards.splice(before?cards.findIndex(t=>t.id===before):cards.length,0,{...card,lane})
     setBoard({...board,cards})
     submit('boards/'+board.id+'/move',{card:card.id,lane,before,version:card.version})
+  }
+  function moveLane(lane:number,target:number) {
+    if (!board || writing.current || !editable) return
+    const from = board.lanes.findIndex(l=>l.id===lane)
+    const to = board.lanes.findIndex(l=>l.id===target)
+    if (from<0 || to<0 || from===to) return
+    setBoard({...board,lanes:arrayMove(board.lanes,from,to)})
+    submit('boards/'+board.id+'/move-lane',{lane,target})
   }
   return <GalleryProvider board={board}>
     <header className="top">
@@ -225,7 +235,7 @@ function App() {
         </div>
       </div>
       {(filterCount>0 || query) && <div className="results">Найдено задач · {tasks.length}<button onClick={reset}>Сбросить<X/></button></div>}
-      <Views mode={mode} board={board} tasks={tasks} show={show} move={move}/>
+      <Views mode={mode} board={board} tasks={tasks} show={show} move={move} moveLane={moveLane}/>
     </main> : loading ? <div className="center"><LoaderCircle className="spin"/></div> :
       <main className="center empty">
         <div className="empty-art"><Columns3/></div>

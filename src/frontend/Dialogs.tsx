@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react'
-import {Check, ChevronRight, CirclePlus, Globe2, Link2, LockKeyhole, LogOut, MessageSquare, Plus, Send, Trash2, UserPlus, X} from 'lucide-react'
+import {ArrowLeft, ArrowRight, Check, ChevronRight, CirclePlus, Globe2, Link2, LockKeyhole, LogOut, MessageSquare, Plus, Send, Trash2, UserPlus, X} from 'lucide-react'
 import {colors, demoPeople, labels, link, roles, type Board, type DialogState, type Directory, type Lane, type Person, type Role, type Submit, type Task} from './api'
 import {Avatar, CopyButton, Modal, Tag, ThemeToggle} from './ui'
 import {Gallery, Upload, usePictures, withImages} from './Images'
@@ -125,15 +125,25 @@ function TaskForm({board,modal,change,close,busy}:{board:Board;modal:DialogState
   </>
 }
 
-function LaneForm({lane,change,close}:{lane?:Lane;change:Submit;close:()=>void}) {
+function LaneForm({lane,lanes,change,close}:{lane?:Lane;lanes:Lane[];change:Submit;close:()=>void}) {
   const [color,setColor] = useState(lane?.color || 'slate')
+  const [target,setTarget] = useState(lane?.id)
+  const index = lanes.findIndex(l=>l.id===target)
   return <form onSubmit={e=>{
     e.preventDefault()
-    change(lane?'edit-lane':'add-lane',{lane:lane?.id,name:new FormData(e.currentTarget).get('name'),color},close)
+    change(lane?'edit-lane':'add-lane',{
+      lane:lane?.id,name:new FormData(e.currentTarget).get('name'),color,
+      target:target!==lane?.id ? target : undefined
+    },close)
   }}>
     <label>Название столбца<input data-focus name="name" required maxLength={50} defaultValue={lane?.name}/></label>
     <div className="row">{colors.map((c,i)=><button key={c} type="button" className={'color '+c} aria-pressed={c===color}
       aria-label={['Серый','Синий','Оранжевый','Зелёный','Фиолетовый','Розовый'][i]} onClick={()=>setColor(c)}>{c===color && <Check/>}</button>)}</div>
+    {lane && lanes.length>1 && index>=0 && <div className="line lane-position" role="group" aria-label="Положение столбца">
+      <button className="soft" type="button" disabled={index===0} onClick={()=>setTarget(lanes[index-1].id)}><ArrowLeft/>Влево</button>
+      <span aria-live="polite">{index+1} из {lanes.length}</span>
+      <button className="soft" type="button" disabled={index===lanes.length-1} onClick={()=>setTarget(lanes[index+1].id)}>Вправо<ArrowRight/></button>
+    </div>}
     <div className="line actions">
       {lane && <button className="icon danger" type="button" title="Удалить столбец" onClick={()=>confirm('Удалить столбец?') && change('delete-lane',{lane:lane.id},close)}><Trash2/></button>}
       <button className="primary">{lane?'Сохранить':'Создать столбец'}</button>
@@ -208,7 +218,7 @@ export function Dialogs({modal,me,board,directory,error,busy,show,close,navigate
       <button className="soft danger" onClick={logout}><LogOut/>Выйти</button>
     </>)
     case 'share': return board && dialog(board.owner===me.id || board.can_invite?'Участники и приглашения':'Участники',<Share board={board} change={change} isOwner={board.owner===me.id}/>)
-    case 'lane': return dialog(modal.lane?'Настройки столбца':'Новый столбец',<LaneForm lane={modal.lane} change={change} close={close}/>)
+    case 'lane': return board?.role==='editor' && dialog(modal.lane?'Настройки столбца':'Новый столбец',<LaneForm lane={modal.lane} lanes={board.lanes} change={change} close={close}/>)
     case 'card': return board && dialog(modal.card?'Задача':'Новая задача',<TaskForm board={board} modal={modal} change={change} close={close} busy={busy}/>,true)
   }
 }
