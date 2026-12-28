@@ -4,6 +4,7 @@
 /node_modules/
 /src/node_modules/
 /src/data/cache/
+/src/data/uploads/
 /src/data/*.sqlite*
 /src/data/.env.local
 /src/data/log/

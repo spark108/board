@@ -18,7 +18,7 @@ final class Kernel extends BaseKernel
         yield new \Symfony\Bundle\TwigBundle\TwigBundle();
     }
 
-    public function getCacheDir(): string { return $this->getProjectDir().'/data/cache'; }
+    public function getCacheDir(): string { return $this->getProjectDir().'/data/cache/v6'; }
     public function getLogDir(): string { return $this->getProjectDir().'/data/log'; }
 
     private function configureContainer(ContainerConfigurator $container): void
@@ -41,6 +41,9 @@ final class Kernel extends BaseKernel
         ]);
         $services = $container->services()->defaults()->autowire()->autoconfigure();
         $services->set(Web::class)->tag('controller.service_arguments');
+        $services->set(ArchiveController::class)->tag('controller.service_arguments');
+        $services->set(BoardImport::class);
+        $services->set(BoardExport::class);
         $services->set(Guard::class);
         $services->set(Database::class);
         $services->set(Boards::class);
@@ -50,5 +53,6 @@ final class Kernel extends BaseKernel
     private function configureRoutes(RoutingConfigurator $routes): void
     {
         $routes->import(__DIR__.'/Web.php', 'attribute');
+        $routes->import(__DIR__.'/ArchiveController.php', 'attribute');
     }
 }

@@ -44,7 +44,12 @@ final class Guard implements EventSubscriberInterface
             if (!hash_equals($session->get('csrf'), (string)$r->headers->get('X-CSRF-Token'))) {
                 throw new HttpException(403, 'Сессия устарела. Войдите снова.');
             }
-            if (str_starts_with((string)$r->headers->get('Content-Type'), 'multipart/form-data')) {
+            if ($r->attributes->get('_route')==='archive_part') {
+                if ($r->headers->get('Content-Type')!=='application/octet-stream'
+                    || (int)$r->headers->get('Content-Length')>786432 || strlen($r->getContent())>786432) {
+                    throw new HttpException(400, 'Неверный формат части архива.');
+                }
+            } elseif (str_starts_with((string)$r->headers->get('Content-Type'), 'multipart/form-data')) {
                 $payload = $r->request->get('payload');
                 if (!is_string($payload) || strlen($payload)>65536 || !is_array($data=json_decode($payload,true,16))) {
                     throw new HttpException(400, 'Не удалось прочитать данные. Проверьте размер файлов.');

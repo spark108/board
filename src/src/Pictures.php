@@ -27,7 +27,7 @@ final class Pictures
                 }
             }
         }
-        if ($kept+count($files)>6) {
+        if ($files && $kept+count($files)>6) {
             throw new HttpException(422, 'Можно прикрепить до шести изображений.');
         }
         $total = 0;
@@ -40,12 +40,17 @@ final class Pictures
                 throw new HttpException(422, 'За один раз можно загрузить до 6 МБ.');
             }
             $bytes = $file->getContent();
-            $info = @getimagesizefromstring($bytes);
-            if (!$info || !isset(self::TYPES[$info[2]]) || $info[0]*$info[1]>24000000 || max($info[0],$info[1])>8192) {
-                throw new HttpException(422, 'Выберите изображение JPEG, PNG или WebP размером до 24 Мп.');
-            }
             $db->run('INSERT INTO pictures(card,comment,mime,content) VALUES(?,?,?,CAST(? AS BLOB))',
-                $card, $comment, self::TYPES[$info[2]], $bytes);
+                $card, $comment, self::mime($bytes), $bytes);
         }
+    }
+
+    public static function mime(string $bytes): string
+    {
+        $info = @getimagesizefromstring($bytes);
+        if (strlen($bytes)>2097152 || !$info || !isset(self::TYPES[$info[2]]) || $info[0]*$info[1]>24000000 || max($info[0],$info[1])>8192) {
+            throw new HttpException(422, 'Выберите изображение JPEG, PNG или WebP размером до 24 Мп.');
+        }
+        return self::TYPES[$info[2]];
     }
 }

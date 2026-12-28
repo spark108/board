@@ -48,9 +48,7 @@ final class Web
             }
         } else {
             $profile = $this->telegram->verify(Input::text($data, 'token', 16000), $session->get('nonce'));
-            $id = $this->db->value('INSERT INTO users(subject,telegram_id,name,username,photo) VALUES(?,?,?,?,?)
-                ON CONFLICT(subject) DO UPDATE SET telegram_id=excluded.telegram_id,name=excluded.name,
-                username=excluded.username,photo=excluded.photo RETURNING id', ...$profile);
+            $id = $this->db->atomic(fn() => People::login($this->db, $profile));
         }
         $session->migrate(true);
         $session->set('uid', $id);

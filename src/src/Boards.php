@@ -7,7 +7,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 final class Boards
 {
-    private const COLORS = ['slate','blue','orange','green','violet','pink'];
+    public const COLORS = ['slate','blue','orange','green','violet','pink'];
     private const LABELS = ['', 'Дизайн','Разработка','Маркетинг','Контент','Аналитика','Команда','Исследование'];
 
     public function __construct(private Database $db) {}
@@ -35,12 +35,22 @@ final class Boards
         ];
     }
 
-    public function create(int $user, array $data): int
+    public function requireOwner(int $user, int $id): array
+    {
+        $board = $this->accessible($user, $id);
+        if ($board['owner'] !== $user) {
+            throw new HttpException(403, 'Импорт и экспорт доступны владельцу доски.');
+        }
+        return $board;
+    }
+
+    public function create(int $user, array $data, bool $withDefaults = true): int
     {
         $this->db->run('INSERT INTO boards(owner,name,public) VALUES(?,?,?)',
             $user, Input::text($data, 'name', 80), Input::visibility($data));
         $id = $this->db->id();
         $this->db->run('INSERT INTO members(board,user) VALUES(?,?)', $id, $user);
+        if (!$withDefaults) return $id;
         foreach (['К выполнению', 'В работе', 'На проверке', 'Готово'] as $pos => $name) {
             $this->db->run('INSERT INTO lanes(board,name,color,position) VALUES(?,?,?,?)', $id, $name, self::COLORS[$pos], $pos);
         }
@@ -50,12 +60,13 @@ final class Boards
     public function view(int $user, int $id): array
     {
         $board = $this->accessible($user, $id);
-        $board['members'] = $this->db->all('SELECT u.id,u.name,u.photo,m.role,m.can_invite FROM users u JOIN members m ON m.user=u.id
+        $board['members'] = $this->db->all('SELECT u.id,u.name,u.photo,u.phantom,m.role,m.can_invite FROM users u JOIN members m ON m.user=u.id
             WHERE m.board=? ORDER BY u.id=? DESC, m.rowid', $id, $board['owner']);
         $board['lanes'] = $this->db->all('SELECT id,name,color FROM lanes WHERE board=? ORDER BY position,id', $id);
-        $board['cards'] = $this->db->all('SELECT c.* FROM cards c JOIN lanes l ON c.lane=l.id
+        $board['cards'] = $this->db->all('SELECT c.id,c.title,c.description,c.label,c.lane,c.assignee,c.position,c.version,c.due FROM cards c JOIN lanes l ON c.lane=l.id
             WHERE l.board=? ORDER BY c.position,c.id', $id);
-        $board['comments'] = $this->db->all('SELECT t.*,u.name,u.photo FROM comments t JOIN users u ON u.id=t.author
+        $board['comments'] = $this->db->all('SELECT t.id,t.card,t.author,t.body,t.created,u.name,u.photo,
+            CASE WHEN u.subject=\'archive:anonymous\' THEN 0 ELSE u.phantom END AS phantom FROM comments t JOIN users u ON u.id=t.author
             JOIN cards c ON c.id=t.card JOIN lanes l ON c.lane=l.id WHERE l.board=? ORDER BY t.id', $id);
         $images = $this->db->all('SELECT p.id,p.card,p.comment FROM pictures p JOIN cards c ON c.id=p.card
             JOIN lanes l ON c.lane=l.id WHERE l.board=? ORDER BY p.id', $id);
@@ -228,7 +239,7 @@ final class Boards
         return (int)$this->db->value('SELECT COALESCE(MIN(position),0)-1 FROM cards WHERE lane=?', $lane);
     }
 
-    private function cardFields(int $id, array $data): array
+    public function cardFields(int $id, array $data): array
     {
         $due = Input::text($data, 'due', 10, true) ?: null;
         if ($due && (!($date = \DateTimeImmutable::createFromFormat('!Y-m-d', $due)) || $date->format('Y-m-d') !== $due)) {

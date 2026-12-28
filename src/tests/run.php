@@ -141,3 +141,5 @@ foreach (['iss'=>'other','aud'=>'123','exp'=>time()-1,'nonce'=>'other','iat'=>ti
     denied(401,fn()=>$telegram->verify($sign([$attr=>$value]),'auth-request'),'incorrect '.$attr.' rejected');
 }
 denied(401,fn()=>$telegram->verify($sign([]).'xyz','auth-request'),'invalid signature rejected');
+
+require __DIR__.'/archives.php';
