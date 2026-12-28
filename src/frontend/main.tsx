@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {Bell, CalendarDays, Check, ChevronDown, Columns3, Ellipsis, Globe2, LayoutGrid, List, LoaderCircle, LockKeyhole, Plus, Search, Settings2, SlidersHorizontal, Star, UserPlus, Users, X} from 'lucide-react'
 import {ApiError, api, boardHash, day, demoHash, inviteHash, labels, link, type Board, type DialogState, type Directory, type Session, type Submit, type Task} from './api'
 import {Dialogs} from './Dialogs'
+import {GalleryProvider} from './Images'
 import {Login} from './Login'
 import {Avatar, CopyButton, Logo, ThemeToggle} from './ui'
 import {Views} from './Views'
@@ -170,7 +171,7 @@ function App() {
     setBoard({...board,cards})
     submit('boards/'+board.id+'/move',{card:card.id,lane,before,version:card.version})
   }
-  return <>
+  return <GalleryProvider board={board}>
     <header className="top">
       <Logo/><span className="divider"/>
       <button className="switch" onClick={()=>show({kind:'directory'})}><LayoutGrid/>Мои доски<ChevronDown size={16}/></button>
@@ -234,6 +235,6 @@ function App() {
       </main>}
     {modal && <Dialogs key={modal.kind} modal={modal} me={me} board={board} directory={directory} error={error} busy={busy} show={show}
       close={close} submit={submit} navigate={navigate} logout={logout} invite={inviteHash()} switchDemo={session.demo?switchDemo:undefined}/>}
-  </>
+  </GalleryProvider>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

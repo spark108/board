@@ -3,6 +3,7 @@ import {DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDra
 import {CalendarDays, ChevronLeft, ChevronRight, Ellipsis, MessageSquare, Plus, Paperclip} from 'lucide-react'
 import {dateText, day, picture, type Board, type DialogState, type Lane, type Task} from './api'
 import {Avatar, Tag} from './ui'
+import {useGallery} from './Images'
 
 type Props = {
   board:Board; tasks:Task[]; show:(modal:DialogState)=>void; mode:string
@@ -11,22 +12,27 @@ type Props = {
 type Context = Props & {editable:boolean; counts:Map<number,number>}
 
 function Meta({ctx,task}:{ctx:Context;task:Task}) {
+  const total = useGallery().items.get(task.id)?.length || 0
   const count = ctx.counts.get(task.id)
   const person = ctx.board.members.find(p=>p.id===task.assignee)
   const overdue = task.due && task.due<day(new Date()) && ctx.board.lanes.find(l=>l.id===task.lane)?.color!=='green'
-  if (!person && !count && !task.due && !task.images.length) return null
+  if (!person && !count && !task.due && !total) return null
   return <div className="meta">
     {task.due && <span className={overdue?'late':''}><CalendarDays/>{dateText(task.due)}</span>}
     {count && <span><MessageSquare/>{count}</span>}
-    {task.images.length>0 && <span><Paperclip/>{task.images.length}</span>}
+    {total>0 && <span title="Изображения в галерее"><Paperclip/>{total}</span>}
     {person && <Avatar person={person} size={26}/>}
   </div>
 }
 function CardBody({ctx,task}:{ctx:Context;task:Task}) {
+  const gallery = useGallery()
   return <>
-    {(task.cover || task.images.length>0) && <img className="task-art" alt="" loading={task.cover?'eager':'lazy'} draggable="false" src={task.cover?'assets/'+task.cover+'.svg':picture(ctx.board.id,task.images[0])}/>}
+    {task.images.length>0 && <button className="task-art" title={'Открыть галерею — '+task.title}
+      onClick={e=>{e.stopPropagation();gallery.open(task.id,task.images[0])}}>
+      <img alt="" loading="lazy" draggable="false" src={picture(ctx.board.id,task.images[0])}/>
+    </button>}
     <Tag value={task.label}/>
-    <div className="card-title">{task.title}</div>
+    <button className="card-title">{task.title}</button>
     {task.description && <p>{task.description}</p>}
     <Meta ctx={ctx} task={task}/>
   </>
@@ -35,10 +41,10 @@ function Card({ctx,task}:{ctx:Context;task:Task}) {
   const {setNodeRef,listeners,attributes,isDragging} = useDraggable({id:task.id,disabled:!ctx.editable})
   const drop = useDroppable({id:'c'+task.id,disabled:!ctx.editable})
   return <div ref={drop.setNodeRef} className={'card-slot'+(drop.isOver&&!isDragging?' drop':'')}>
-    <button ref={setNodeRef} {...(ctx.editable?attributes:{})} {...listeners}
+    <article ref={setNodeRef} aria-describedby={ctx.editable?attributes['aria-describedby']:undefined} {...listeners}
       className={'card'+(isDragging?' dragging':'')} onClick={()=>ctx.show({kind:'card',card:task})}>
       <CardBody ctx={ctx} task={task}/>
-    </button>
+    </article>
   </div>
 }
 function Column({ctx,lane}:{ctx:Context;lane:Lane}) {

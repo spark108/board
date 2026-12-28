@@ -17,7 +17,7 @@ final class Database
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ]);
         $this->db->exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000');
-        $migrations = [1=>'schema', 2=>'roles', 3=>'delegation', 4=>'images'];
+        $migrations = [1=>'schema', 2=>'roles', 3=>'delegation', 4=>'images', 5=>'drop_presets'];
         if ($this->value('PRAGMA user_version') < count($migrations)) {
             $this->db->exec('PRAGMA journal_mode=WAL');
             $this->atomic(function () use ($migrations) {

@@ -136,15 +136,15 @@ final class Boards
                 $lane = $this->lane($id, $data);
                 $fields = $this->cardFields($id, $data);
                 if ($action === 'add-card') {
-                    $this->db->run('INSERT INTO cards(title,description,label,cover,due,assignee,lane,position)
-                        VALUES(?,?,?,?,?,?,?,?)', ...[...$fields, $lane, $this->first($lane)]);
+                    $this->db->run('INSERT INTO cards(title,description,label,due,assignee,lane,position)
+                        VALUES(?,?,?,?,?,?,?)', ...[...$fields, $lane, $this->first($lane)]);
                     $cid = $this->db->id();
                     Pictures::save($this->db, $cid, null, $data);
                     return ['id' => $cid];
                 }
                 $card = $this->card($id, $data);
                 $position = $card['lane'] === $lane ? $card['position'] : $this->first($lane);
-                $this->db->run('UPDATE cards SET title=?,description=?,label=?,cover=?,due=?,assignee=?,
+                $this->db->run('UPDATE cards SET title=?,description=?,label=?,due=?,assignee=?,
                     lane=?,position=?,version=version+1 WHERE id=?', ...[...$fields, $lane, $position, $card['id']]);
                 Pictures::save($this->db, $card['id'], null, $data);
                 break;
@@ -214,7 +214,7 @@ final class Boards
         }
         return [
             Input::text($data, 'title', 160), Input::text($data, 'description', 6000, true),
-            Input::choice($data, 'label', self::LABELS), Input::choice($data, 'cover', ['', 'sun', 'wave', 'forest']),
+            Input::choice($data, 'label', self::LABELS),
             $due, $person,
         ];
     }

@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react'
 import {Check, ChevronRight, CirclePlus, Globe2, Link2, LockKeyhole, LogOut, MessageSquare, Plus, Send, Trash2, UserPlus, X} from 'lucide-react'
-import {colors, covers, demoPeople, labels, link, roles, type Board, type DialogState, type Directory, type Lane, type Person, type Role, type Submit, type Task} from './api'
+import {colors, demoPeople, labels, link, roles, type Board, type DialogState, type Directory, type Lane, type Person, type Role, type Submit, type Task} from './api'
 import {Avatar, CopyButton, Modal, Tag, ThemeToggle} from './ui'
 import {Gallery, Upload, usePictures, withImages} from './Images'
 
@@ -57,7 +57,7 @@ function TaskForm({board,modal,change,close,busy}:{board:Board;modal:DialogState
   const initial = modal.card
   const card = board.cards.find(c=>c.id===initial?.id)
   const [draft,setDraft] = useState<Task>(initial || {
-    title:'',description:'',lane:modal.lane?.id ?? board.lanes[0]?.id,assignee:null,cover:'',label:'',due:modal.due || null,id:0,version:0,images:[]
+    title:'',description:'',lane:modal.lane?.id ?? board.lanes[0]?.id,assignee:null,label:'',due:modal.due || null,id:0,version:0,images:[]
   })
   const [editing,setEditing] = useState(!initial)
   const [body,setBody] = useState('')
@@ -88,8 +88,7 @@ function TaskForm({board,modal,change,close,busy}:{board:Board;modal:DialogState
       <label>Срок<input type="date" value={draft.due || ''} onChange={e=>patch({due:e.target.value || null})}/></label>
     </div>
     <Upload state={taskImages} label="Изображения задачи" board={board.id} ids={draft.images} keep={images=>patch({images})}/>
-    <div>Обложка</div><div className="cover-picker">{['',...covers].map((c,i)=><button type="button" aria-label={['Без обложки','Закат','Волна','Озеро'][i]} key={c}
-      style={{backgroundImage:c?'url(assets/'+c+'.svg)':undefined}} aria-pressed={draft.cover===c} onClick={()=>patch({cover:c})}>{!c && 'Нет'}</button>)}</div>
+    <small>Первое изображение задачи станет обложкой карточки.</small>
     <div className="line actions">
       {initial && <button className="icon danger" type="button" title="Удалить задачу" onClick={()=>confirm('Удалить задачу и комментарии?')&&change('delete-card',{card:draft.id,version:draft.version},close)}><Trash2/></button>}
       <button className="primary" disabled={busy || taskImages.loading || !draft.title.trim()}>{initial?'Сохранить':'Создать задачу'}</button>
@@ -97,13 +96,12 @@ function TaskForm({board,modal,change,close,busy}:{board:Board;modal:DialogState
   </form>
   if (!card) return <p>У вас больше нет прав на создание задач.</p>
   return <>
-    {card.cover && <img className="task-art" src={'assets/'+card.cover+'.svg'} alt=""/>}
     <div className="row"><Tag value={card.label}/><small>{board.lanes.find(l=>l.id===card.lane)?.name}</small>
       {canEdit && <button className="soft end" onClick={()=>{setDraft(card);setEditing(true)}}>Изменить</button>}
     </div>
     <h2>{card.title}</h2>
     {card.description && <p className="pre">{card.description}</p>}
-    <Gallery board={board.id} ids={card.images}/>
+    <Gallery board={board.id} card={card.id}/>
     <div className="line">
       <div className="row">{person && <><Avatar person={person}/>{person.name}</>}</div>
       {card.due && <small>До {new Date(card.due+'T12:00').toLocaleDateString('ru')}</small>}
@@ -113,7 +111,7 @@ function TaskForm({board,modal,change,close,busy}:{board:Board;modal:DialogState
       {comments.length===0 && <small>Комментариев пока нет</small>}
       {comments.map(c=><div className="note" key={c.id}><Avatar person={c} size={32}/><div>
         <strong>{c.name}</strong> <time>{new Date(c.created*1000).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</time>
-        <p className="pre">{c.body}</p><Gallery board={board.id} ids={c.images}/></div></div>)}
+        <p className="pre">{c.body}</p><Gallery board={board.id} card={card.id} ids={c.images}/></div></div>)}
     </div>
     {canEdit && <form className="comment-box" onPaste={e=>noteImages.add(Array.from(e.clipboardData.files),0)} onSubmit={e=>{
       e.preventDefault()

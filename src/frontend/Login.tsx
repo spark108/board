@@ -33,7 +33,6 @@ export function Login({session,onLogin}:{session:Session;onLogin:(value:Session)
     <section className="auth">
       <ThemeToggle/>
       <Logo/>
-      <div className="auth-cover"/>
       <h1>{session.demo?'Демоверсия':'Вход через Telegram'}</h1>
       {session.demo ? <form onSubmit={e=>{e.preventDefault();login({key,account})}}>
         <label>Демопрофиль<select value={account} onChange={e=>setAccount(+e.target.value)}>

@@ -4,7 +4,7 @@ export type Session = {me:Person|null; csrf:string; nonce:string; clientId:strin
 export type Info = {id:number; name:string; member:number; public:number; owner:number; favorite:number; role:Role|null; can_invite:number|null}
 export type Directory = {boards:Info[]; invitations:{id:number; name:string; sender:string; role:Role}[]}
 export type Lane = {id:number; name:string; color:string}
-export type Task = {id:number; lane:number; title:string; description:string; assignee:number|null; due:string|null; label:string; cover:string; version:number; images:number[]}
+export type Task = {id:number; lane:number; title:string; description:string; assignee:number|null; due:string|null; label:string; version:number; images:number[]}
 export type Note = {id:number; card:number; author:number; name:string; photo:string|null; body:string; created:number; images:number[]}
 export type Board = Info & {members:Person[]; lanes:Lane[]; cards:Task[]; comments:Note[]; invites:{id:number; name:string|null; expires:number; role:Role; sender:string}[]}
 export type DialogState = {kind:'directory'|'settings'|'create'|'share'|'inbox'|'join'|'profile'|'card'|'lane'; lane?:Lane; card?:Task; due?:string}
@@ -13,7 +13,6 @@ export const labels = ['Дизайн','Разработка','Маркетинг
 export const colors = ['slate','blue','orange','green','violet','pink']
 export const roles = {viewer:'Только чтение', editor:'Редактирование'}
 export const demoPeople = ['Алексей Орлов','Анна Ким','Иван Смирнов','Мария Соколова','Олег Миронов','Лиза Петрова']
-export const covers = ['sun','wave','forest']
 export const day = (date:Date) => [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')
 export const dateText = (date:string) => new Date(date+'T12:00').toLocaleDateString('ru', {day:'numeric', month:'short'}).replace('.','')
 export const link = (part:string) => new URL('#'+part, document.baseURI).href
