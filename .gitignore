@@ -1,0 +1,10 @@
+/.tools/
+/assets/people/
+/src/vendor/
+/node_modules/
+/src/node_modules/
+/src/data/cache/
+/src/data/*.sqlite*
+/src/data/.env.local
+/src/data/log/
+*.log

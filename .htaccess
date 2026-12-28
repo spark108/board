@@ -1,0 +1,8 @@
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+RewriteEngine On
+# Only static, built assets and the front controller are web-accessible.
+RewriteRule ^assets/[a-zA-Z0-9_/-]+\.(?:js|css|woff2|svg|jpg|webp|png|ico)$ - [END]
+RewriteRule ^index\.php$ - [END]
+RewriteRule ^(?:api(?:/.*)?)?$ index.php [END,QSA]
+RewriteRule ^ - [F]
