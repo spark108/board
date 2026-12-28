@@ -33,6 +33,7 @@ final class BoardImport
                 }
                 $this->identities = new People($this->db);
                 $people = $flags['members'] ? $this->members($board,$preview['people']) : [];
+                $tags = $this->boards->tags->restore($board,$data,$selected,$target===null);
                 // Reuse the slots of matched columns in archive order. Unselected columns keep their positions.
                 $slots = [];
                 $next = 0;
@@ -54,7 +55,7 @@ final class BoardImport
                             $board,$lane['id'],$name,$color,$position);
                         $id = $this->db->id();
                     }
-                    $this->cards($zip,$board,$id,$lane['cards'],$flags,$people);
+                    $this->cards($zip,$board,$id,$lane['cards'],$flags,$people,$tags,$data['version']===1);
                 }
                 return $board;
             });
@@ -81,7 +82,7 @@ final class BoardImport
         return $people;
     }
 
-    private function cards(ZipArchive $zip, int $board, int $lane, array $cards, array $flags, array $people): void
+    private function cards(ZipArchive $zip, int $board, int $lane, array $cards, array $flags, array $people, array $tags, bool $legacy): void
     {
         // Keep local-only tasks in their relative order after the imported tasks.
         $remaining = array_column($this->db->all('SELECT id,position FROM cards WHERE lane=? ORDER BY position,id',$lane),'position','id');
@@ -95,13 +96,14 @@ final class BoardImport
             if ($old) {
                 $id = $old['id'];
                 unset($remaining[$id]);
-                $this->db->run('UPDATE cards SET title=?,description=?,label=?,due=?,assignee=?,lane=?,position=?,version=version+1
+                $this->db->run('UPDATE cards SET title=?,description=?,due=?,assignee=?,lane=?,position=?,version=version+1
                     WHERE id=?',...[...$fields,$lane,$position,$id]);
             } else {
-                $this->db->run('INSERT INTO cards(title,description,label,due,assignee,lane,position,archive_id)
-                    VALUES(?,?,?,?,?,?,?,?)',...[...$fields,$lane,$position,$row['id']]);
+                $this->db->run('INSERT INTO cards(title,description,due,assignee,lane,position,archive_id)
+                    VALUES(?,?,?,?,?,?,?)',...[...$fields,$lane,$position,$row['id']]);
                 $id = $this->db->id();
             }
+            $this->boards->tags->assign($id,array_map(fn($key)=>$tags[$key],Tags::references($row,$legacy)));
             $comments = $flags['comments'] ? $this->comments($id,$row['comments'],$flags,$people) : [];
             if ($flags['attachments']) $this->images($zip,$id,$row['images'],$flags['comments'],$comments);
         }

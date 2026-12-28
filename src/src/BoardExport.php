@@ -30,7 +30,18 @@ final class BoardExport
         foreach ($this->db->all('SELECT c.* FROM cards c JOIN lanes l ON l.id=c.lane WHERE l.board=? ORDER BY c.position,c.id',$id) as $c) {
             if (!isset($lanes[$c['lane']])) continue;
             $cards[$c['id']] = ['id'=>$c['archive_id'],'lane'=>$c['lane'],'title'=>$c['title'],'description'=>$c['description'],
-                'due'=>$c['due'],'label'=>$c['label'],'assignee'=>$people[$c['assignee']]['id'] ?? null,'comments'=>[],'images'=>[]];
+                'due'=>$c['due'],'tags'=>[],'assignee'=>$people[$c['assignee']]['id'] ?? null,'comments'=>[],'images'=>[]];
+        }
+        $used = [];
+        foreach ($this->db->all('SELECT ct.card,t.archive_id FROM card_tags ct JOIN tags t ON ct.tag=t.id
+            WHERE t.board=? ORDER BY t.id',$id) as $link) {
+            if (!isset($cards[$link['card']])) continue;
+            $cards[$link['card']]['tags'][] = $link['archive_id'];
+            $used[$link['archive_id']] = true;
+        }
+        $tags = [];
+        foreach ($this->db->all('SELECT archive_id AS id,name,color FROM tags WHERE board=? ORDER BY tags.id',$id) as $tag) {
+            if (count($selected)===count($all) || isset($used[$tag['id']])) $tags[] = $tag;
         }
         if ($flags['comments']) {
             foreach ($this->db->all('SELECT t.*,u.name,u.subject,u.telegram_id FROM comments t JOIN users u ON u.id=t.author
@@ -74,7 +85,7 @@ final class BoardExport
                 unset($card['lane']);
                 $lanes[$lane]['cards'][]=$card;
             }
-            $json = json_encode(['format'=>'doska','version'=>1,'name'=>$board['name'],'public'=>(bool)$board['public'],
+            $json = json_encode(['format'=>'doska','version'=>2,'name'=>$board['name'],'public'=>(bool)$board['public'],'tags'=>$tags,
                 'included'=>$flags,'people'=>array_values($people),'lanes'=>array_values($lanes)],
                 JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
             BoardFile::check(strlen($json)<=BoardFile::MAX_JSON && $size+strlen($json)<=BoardFile::MAX_BYTES,

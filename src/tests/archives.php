@@ -20,7 +20,7 @@ try {
         INSERT INTO boards(owner,name) VALUES(1,'Existing');
         INSERT INTO members(board,user) VALUES(1,1);
         INSERT INTO lanes(board,name,color,position) VALUES(1,'Before','blue',0);
-        INSERT INTO cards(lane,title,assignee,position) VALUES(1,'Before import',1,0);
+        INSERT INTO cards(lane,title,assignee,position,label) VALUES(1,'Before import',1,0,'Дизайн');
         INSERT INTO comments(card,author,body,created) VALUES(1,1,'Original note',12345)");
     $legacy->prepare("INSERT INTO pictures(card,comment,mime,content) VALUES(1,1,'image/png',CAST(? AS BLOB))")->execute([$png]);
     unset($legacy);
@@ -28,8 +28,10 @@ try {
     $ids = $upgraded->all('SELECT archive_id FROM lanes UNION SELECT archive_id FROM cards
         UNION SELECT archive_id FROM comments UNION SELECT archive_id FROM pictures');
     check(count($ids)===4 && !in_array(null,array_column($ids,'archive_id'),true)
-        && $upgraded->value('PRAGMA user_version')===6,'version 5 upgrade assigns distinct portable identifiers');
+        && $upgraded->value('PRAGMA user_version')===7,'version 5 upgrade assigns distinct portable identifiers');
     $oldBoard = (new Boards($upgraded))->view(1,1);
+    check(count($oldBoard['tags'])===7 && $oldBoard['cards'][0]['tags']===[$oldBoard['tags'][0]['id']]
+        && $oldBoard['tags'][0]['name']==='Дизайн','existing board keeps the default tags and previous label');
     check(!$oldBoard['members'][0]['phantom'] && $oldBoard['cards'][0]['assignee']===1
         && $oldBoard['comments'][0]['body']==='Original note' && $oldBoard['comments'][0]['images']===[1]
         && $upgraded->value('SELECT content FROM pictures WHERE id=1')===$png,'upgrade preserves real users, tasks, comments and original image bytes');

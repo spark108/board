@@ -8,9 +8,9 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 final class Boards
 {
     public const COLORS = ['slate','blue','orange','green','violet','pink'];
-    private const LABELS = ['', 'Дизайн','Разработка','Маркетинг','Контент','Аналитика','Команда','Исследование'];
+    public readonly Tags $tags;
 
-    public function __construct(private Database $db) {}
+    public function __construct(private Database $db) { $this->tags = new Tags($db); }
 
     private function accessible(int $user, ?int $id = null): array
     {
@@ -51,6 +51,7 @@ final class Boards
         $id = $this->db->id();
         $this->db->run('INSERT INTO members(board,user) VALUES(?,?)', $id, $user);
         if (!$withDefaults) return $id;
+        $this->tags->seed($id);
         foreach (['К выполнению', 'В работе', 'На проверке', 'Готово'] as $pos => $name) {
             $this->db->run('INSERT INTO lanes(board,name,color,position) VALUES(?,?,?,?)', $id, $name, self::COLORS[$pos], $pos);
         }
@@ -63,8 +64,9 @@ final class Boards
         $board['members'] = $this->db->all('SELECT u.id,u.name,u.photo,u.phantom,m.role,m.can_invite FROM users u JOIN members m ON m.user=u.id
             WHERE m.board=? ORDER BY u.id=? DESC, m.rowid', $id, $board['owner']);
         $board['lanes'] = $this->db->all('SELECT id,name,color FROM lanes WHERE board=? ORDER BY position,id', $id);
-        $board['cards'] = $this->db->all('SELECT c.id,c.title,c.description,c.label,c.lane,c.assignee,c.position,c.version,c.due FROM cards c JOIN lanes l ON c.lane=l.id
+        $board['cards'] = $this->db->all('SELECT c.id,c.title,c.description,c.lane,c.assignee,c.position,c.version,c.due FROM cards c JOIN lanes l ON c.lane=l.id
             WHERE l.board=? ORDER BY c.position,c.id', $id);
+        $board['tags'] = $this->tags->load($id,$board['cards']);
         $board['comments'] = $this->db->all('SELECT t.id,t.card,t.author,t.body,t.created,u.name,u.photo,
             CASE WHEN u.subject=\'archive:anonymous\' THEN 0 ELSE u.phantom END AS phantom FROM comments t JOIN users u ON u.id=t.author
             JOIN cards c ON c.id=t.card JOIN lanes l ON c.lane=l.id WHERE l.board=? ORDER BY t.id', $id);
@@ -124,6 +126,10 @@ final class Boards
             return $this->manage($user, $id, $action, $data);
         }
         switch ($action) {
+            case 'add-tag':
+            case 'edit-tag':
+            case 'delete-tag':
+                return $this->tags->change($id,$action,$data);
             case 'add-lane':
             case 'edit-lane':
                 $name = Input::text($data, 'name', 50);
@@ -153,17 +159,24 @@ final class Boards
             case 'edit-card':
                 $lane = $this->lane($id, $data);
                 $fields = $this->cardFields($id, $data);
+                $tags = $this->tags->selection($id,$data);
                 if ($action === 'add-card') {
-                    $this->db->run('INSERT INTO cards(title,description,label,due,assignee,lane,position)
-                        VALUES(?,?,?,?,?,?,?)', ...[...$fields, $lane, $this->first($lane)]);
+                    $this->db->run('INSERT INTO cards(title,description,due,assignee,lane,position)
+                        VALUES(?,?,?,?,?,?)', ...[...$fields, $lane, $this->first($lane)]);
                     $cid = $this->db->id();
+                    $this->tags->assign($cid,$tags);
                     Pictures::save($this->db, $cid, null, $data);
                     return ['id' => $cid];
                 }
                 $card = $this->card($id, $data);
+                if (!isset($data['tags']) && isset($data['label']) &&
+                    $this->db->value('SELECT COUNT(*) FROM card_tags WHERE card=?',$card['id'])>1) {
+                    throw new HttpException(409,'У задачи несколько тегов. Обновите страницу перед редактированием.');
+                }
                 $position = $card['lane'] === $lane ? $card['position'] : $this->first($lane);
-                $this->db->run('UPDATE cards SET title=?,description=?,label=?,due=?,assignee=?,
+                $this->db->run('UPDATE cards SET title=?,description=?,due=?,assignee=?,
                     lane=?,position=?,version=version+1 WHERE id=?', ...[...$fields, $lane, $position, $card['id']]);
+                $this->tags->assign($card['id'],$tags);
                 Pictures::save($this->db, $card['id'], null, $data);
                 break;
             case 'move':
@@ -251,7 +264,6 @@ final class Boards
         }
         return [
             Input::text($data, 'title', 160), Input::text($data, 'description', 6000, true),
-            Input::choice($data, 'label', self::LABELS),
             $due, $person,
         ];
     }

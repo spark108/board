@@ -6,7 +6,7 @@ namespace App;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use ZipArchive;
 
-/** Version 1 stores a JSON manifest and original image bytes under fixed, flat paths. */
+/** Version 2 adds board-scoped tags to the original manifest and image files. */
 final class BoardFile
 {
     public const MAX_BYTES = 536870912;
@@ -73,7 +73,7 @@ final class BoardFile
         $raw = $zip->getFromName('board.json',self::MAX_JSON+1);
         self::check(is_string($raw) && strlen($raw)<=self::MAX_JSON);
         $data = json_decode($raw,true,20);
-        self::check(is_array($data) && ($data['format'] ?? null)==='doska' && ($data['version'] ?? null)===1);
+        self::check(is_array($data) && ($data['format'] ?? null)==='doska' && in_array($data['version'] ?? null,[1,2],true));
         self::check(is_string($data['name'] ?? null) && is_bool($data['public'] ?? null)
             && is_array($data['included'] ?? null) && is_array($data['people'] ?? null));
         self::options($data['included']);
@@ -98,12 +98,27 @@ final class BoardFile
         $lanes = [];
         $people = [];
         $seen = [];
+        $tags = $names = [];
+        if ($data['version']===2) {
+            foreach (self::rows($data,'tags') as $tag) {
+                [, $key] = Tags::fields($tag);
+                self::check(!isset($seen[$tag['id']]) && !isset($names[$key]));
+                $seen[$tag['id']] = $tags[$tag['id']] = $names[$key] = true;
+            }
+        }
         foreach ($data['lanes'] as $lane) {
             self::check(!isset($seen[$lane['id']]));
             $seen[$lane['id']]=true;
             $cards = self::rows($lane,'cards');
             $comments = $images = 0;
             foreach ($cards as $card) {
+                if ($data['version']===2) {
+                    $assigned = [];
+                    foreach (Tags::references($card,false) as $ref) {
+                        self::check(is_string($ref) && isset($tags[$ref]) && !isset($assigned[$ref]));
+                        $assigned[$ref] = true;
+                    }
+                }
                 foreach ([$card,...self::rows($card,'comments'),...self::rows($card,'images')] as $item) {
                     self::check(!isset($seen[$item['id']]));
                     $seen[$item['id']]=true;
