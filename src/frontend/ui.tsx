@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react'
 import {Check, Copy, Moon, Sun, X} from 'lucide-react'
-import {labels, type Person} from './api'
+import type {Person} from './api'
 
 export function Logo() {
   return <div className="logo"><img src="assets/mark.svg" alt="" width="34" height="34"/>Доска</div>
@@ -26,9 +26,6 @@ export function Avatar({person, size=28}:{person:Pick<Person,'name'|'photo'|'pha
   return <span className={'avatar'+(person.phantom?' pending':'')} style={{width:size,height:size,fontSize:size*.38}} title={person.name+(person.phantom?' · Ожидает входа':'')}>
     {person.photo && !broken ? <img alt={person.name} src={person.photo} referrerPolicy="no-referrer" onError={()=>setBroken(true)}/> : letters}
   </span>
-}
-export function Tag({value}:{value:string}) {
-  return value ? <span className={'tag tag'+labels.indexOf(value)}>{value}</span> : null
 }
 export function Modal({title,children,close,error,wide=false}:{title:string;children:ReactNode;close:()=>void;error?:string;wide?:boolean}) {
   const ref = useRef<HTMLDialogElement>(null)

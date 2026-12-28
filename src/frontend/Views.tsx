@@ -4,7 +4,8 @@ import {SortableContext, horizontalListSortingStrategy, useSortable} from '@dnd-
 import {CSS} from '@dnd-kit/utilities'
 import {CalendarDays, ChevronLeft, ChevronRight, Ellipsis, GripVertical, MessageSquare, Plus, Paperclip} from 'lucide-react'
 import {dateText, day, picture, type Board, type DialogState, type Lane, type Task} from './api'
-import {Avatar, Tag} from './ui'
+import {Avatar} from './ui'
+import {TaskTags} from './Tags'
 import {useGallery} from './Images'
 
 type Props = {
@@ -34,7 +35,7 @@ function CardBody({ctx,task}:{ctx:Context;task:Task}) {
       onClick={e=>{e.stopPropagation();gallery.open(task.id,task.images[0])}}>
       <img alt="" loading="lazy" draggable="false" src={picture(ctx.board.id,task.images[0])}/>
     </button>}
-    <Tag value={task.label}/>
+    <TaskTags tags={ctx.board.tags} ids={task.tags}/>
     <button className="card-title">{task.title}</button>
     {task.description && <p>{task.description}</p>}
     <Meta ctx={ctx} task={task}/>
@@ -140,7 +141,12 @@ function Calendar({ctx}:{ctx:Context}) {
       {days.map(date=><div key={day(date)} className={date.getMonth()!==month.getMonth()?'outside':''}>
         <button className={'day '+(day(new Date())===day(date)?'today':'')} disabled={!ctx.editable || !ctx.board.lanes.length}
           title="Добавить задачу на эту дату" onClick={()=>ctx.show({kind:'card',due:day(date)})}>{date.getDate()}</button>
-        {ctx.tasks.filter(c=>c.due===day(date)).map(c=><button key={c.id} className="event" title={c.title} onClick={()=>ctx.show({kind:'card',card:c})}>{c.title}</button>)}
+        {ctx.tasks.filter(c=>c.due===day(date)).map(c=>{
+          const tags=ctx.board.tags.filter(tag=>c.tags.includes(tag.id))
+          return <button key={c.id} className="event" title={[c.title,...tags.map(t=>t.name)].join(' · ')} onClick={()=>ctx.show({kind:'card',card:c})}>
+            {tags.slice(0,3).map(t=><span key={t.id} className="tag-dot" style={{background:t.color}}/>)}{c.title}
+          </button>
+        })}
       </div>)}
     </div>
     <small>Задач без срока · {ctx.tasks.filter(c=>!c.due).length}</small>
@@ -159,7 +165,7 @@ export function Views(props:Props) {
     {board.lanes.map(l=><section key={l.id}>
       <h3><span className={'dot '+l.color}/>{l.name}{ctx.editable && <button className="icon" title="Добавить задачу" onClick={()=>show({kind:'card',lane:l})}><Plus/></button>}</h3>
       {tasks.filter(t=>t.lane===l.id).map(t=><button key={t.id} className="list-task" onClick={()=>show({kind:'card',card:t})}>
-        <span className="grow">{t.title}</span><Tag value={t.label}/><Meta ctx={ctx} task={t}/>
+        <span className="grow">{t.title}</span><TaskTags tags={board.tags} ids={t.tags}/><Meta ctx={ctx} task={t}/>
       </button>)}
     </section>)}
   </div>

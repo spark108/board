@@ -1,7 +1,8 @@
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react'
 import {ArrowLeft, ArrowRight, Check, ChevronRight, CirclePlus, Download, FileUp, Globe2, Link2, LockKeyhole, LogOut, MessageSquare, Plus, Send, Trash2, UserPlus, X} from 'lucide-react'
-import {colors, demoPeople, labels, link, roles, type Board, type DialogState, type Directory, type Lane, type Person, type Role, type Submit, type Task} from './api'
-import {Avatar, CopyButton, Modal, Tag, ThemeToggle} from './ui'
+import {colors, demoPeople, link, roles, type Board, type DialogState, type Directory, type Lane, type Person, type Role, type Submit, type Task} from './api'
+import {Avatar, CopyButton, Modal, ThemeToggle} from './ui'
+import {TagManager, TaskTagPicker, TaskTags} from './Tags'
 import {Gallery, Upload, usePictures, withImages} from './Images'
 import {Archive} from './Archive'
 
@@ -59,7 +60,7 @@ function TaskForm({board,modal,change,close,busy}:{board:Board;modal:DialogState
   const initial = modal.card
   const card = board.cards.find(c=>c.id===initial?.id)
   const [draft,setDraft] = useState<Task>(initial || {
-    title:'',description:'',lane:modal.lane?.id ?? board.lanes[0]?.id,assignee:null,label:'',due:modal.due || null,id:0,version:0,images:[]
+    title:'',description:'',lane:modal.lane?.id ?? board.lanes[0]?.id,assignee:null,tags:[],due:modal.due || null,id:0,version:0,images:[]
   })
   const [editing,setEditing] = useState(!initial)
   const [body,setBody] = useState('')
@@ -86,9 +87,9 @@ function TaskForm({board,modal,change,close,busy}:{board:Board;modal:DialogState
       <label>Исполнитель<select value={draft.assignee || ''} onChange={e=>patch({assignee:+e.target.value || null})}><option value="">Не назначен</option>
         {board.members.map(p=><option key={p.id} value={p.id}>{p.name}{p.phantom?' · Ожидает входа':''}</option>)}
       </select></label>
-      <label>Метка<select value={draft.label} onChange={e=>patch({label:e.target.value})}><option value="">Без метки</option>{labels.map(x=><option key={x}>{x}</option>)}</select></label>
       <label>Срок<input type="date" value={draft.due || ''} onChange={e=>patch({due:e.target.value || null})}/></label>
     </div>
+    <TaskTagPicker tags={board.tags} ids={draft.tags} onChange={tags=>patch({tags})} change={change}/>
     <Upload state={taskImages} label="Изображения задачи" board={board.id} ids={draft.images} keep={images=>patch({images})}/>
     <small>Первое изображение задачи станет обложкой карточки.</small>
     <div className="line actions">
@@ -98,9 +99,10 @@ function TaskForm({board,modal,change,close,busy}:{board:Board;modal:DialogState
   </form>
   if (!card) return <p>У вас больше нет прав на создание задач.</p>
   return <>
-    <div className="row"><Tag value={card.label}/><small>{board.lanes.find(l=>l.id===card.lane)?.name}</small>
+    <div className="row"><small>{board.lanes.find(l=>l.id===card.lane)?.name}</small>
       {canEdit && <button className="soft end" onClick={()=>{setDraft(card);setEditing(true)}}>Изменить</button>}
     </div>
+    <TaskTags tags={board.tags} ids={card.tags}/>
     <h2>{card.title}</h2>
     {card.description && <p className="pre">{card.description}</p>}
     <Gallery board={board.id} card={card.id}/>
@@ -227,6 +229,7 @@ export function Dialogs({modal,me,board,directory,error,busy,show,close,navigate
       </select></label>}
       <button className="soft danger" onClick={logout}><LogOut/>Выйти</button>
     </>)
+    case 'tags': return board?.role==='editor' && dialog('Теги доски',<TagManager board={board} change={change}/>,true)
     case 'share': return board && dialog(board.owner===me.id || board.can_invite?'Участники и приглашения':'Участники',<Share board={board} change={change} isOwner={board.owner===me.id}/>)
     case 'lane': return board?.role==='editor' && dialog(modal.lane?'Настройки столбца':'Новый столбец',<LaneForm lane={modal.lane} lanes={board.lanes} change={change} close={close}
       download={board.owner===me.id?()=>show({kind:'export',lane:modal.lane}):undefined}/>)

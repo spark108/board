@@ -1,8 +1,9 @@
 import {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {arrayMove} from '@dnd-kit/sortable'
-import {Bell, CalendarDays, Check, ChevronDown, Columns3, Download, Ellipsis, Globe2, LayoutGrid, List, LoaderCircle, LockKeyhole, Plus, Search, Settings2, SlidersHorizontal, Star, Upload, UserPlus, Users, X} from 'lucide-react'
-import {ApiError, api, boardHash, day, demoHash, inviteHash, labels, link, type Board, type DialogState, type Directory, type Session, type Submit, type Task} from './api'
+import {Bell, CalendarDays, Check, ChevronDown, Columns3, Download, Ellipsis, Globe2, LayoutGrid, List, LoaderCircle, LockKeyhole, Plus, Search, Settings2, SlidersHorizontal, Star, Tags, Upload, UserPlus, Users, X} from 'lucide-react'
+import {ApiError, api, boardHash, day, demoHash, inviteHash, link, type Board, type DialogState, type Directory, type Session, type Submit, type Task} from './api'
+import {TagChoices} from './Tags'
 import {Dialogs} from './Dialogs'
 import {GalleryProvider} from './Images'
 import {Login} from './Login'
@@ -11,7 +12,7 @@ import {Views} from './Views'
 import './styles.css'
 
 const tabs = [['Доска', Columns3],['Список',List],['Календарь',CalendarDays]] as const
-const emptyFilters = {assignee:'',label:'',date:''}
+const emptyFilters = {assignee:'',tags:[] as number[],everyTag:false,untagged:false,date:''}
 const blank = {boards:[],invitations:[]}
 
 function App() {
@@ -31,7 +32,8 @@ function App() {
   const epoch = useRef(0)
   const writing = useRef(false)
   const me = session?.me
-  const filterCount = Object.values(filters).filter(Boolean).length
+  const activeTags = filters.tags.filter(id=>board?.tags.some(t=>t.id===id))
+  const filterCount = activeTags.length+[filters.assignee,filters.date,filters.untagged].filter(Boolean).length
   const owner = me?.id === board?.owner
   const editable = board?.role==='editor'
   const canInvite = owner || !!board?.can_invite
@@ -164,12 +166,15 @@ function App() {
   }
   if (!session) return <div className="center">{error?<><p>{error}</p><button className="soft" onClick={start}>Повторить</button></>:<LoaderCircle className="spin"/>}</div>
   if (!me) return <Login session={session} onLogin={setSession}/>
+  const term = query.trim().toLowerCase()
+  const matchingTags = new Set(board?.tags.filter(t=>t.name.toLowerCase().includes(term)).map(t=>t.id))
+  const today = day(new Date())
   const tasks = board?.cards.filter(c=>{
-    const term = query.trim().toLowerCase()
-    const today = day(new Date())
-    return (!term || [c.title,c.description,c.label].some(s=>s.toLowerCase().includes(term)))
+    const hasTag = (id:number)=>c.tags.includes(id)
+    return (!term || [c.title,c.description].some(s=>s.toLowerCase().includes(term)) || c.tags.some(id=>matchingTags.has(id)))
       && (!filters.assignee || String(c.assignee || 0)===filters.assignee)
-      && (!filters.label || c.label===filters.label)
+      && (!filters.untagged || !c.tags.length)
+      && (!activeTags.length || (filters.everyTag?activeTags.every(hasTag):activeTags.some(hasTag)))
       && (!filters.date || (filters.date==='none' ? !c.due : filters.date==='today'?c.due===today :
         c.due && c.due < today && board.lanes.find(l=>l.id===c.lane)?.color!=='green'))
   }) || []
@@ -217,6 +222,7 @@ function App() {
             <button className="icon" title="Меню доски" aria-expanded={menu==='board'} onClick={()=>toggle('board')}><Ellipsis/></button>
             {menu==='board' && <div className="menu">
               {owner && <button onClick={()=>show({kind:'settings'})}><Settings2/>Настройки доски</button>}
+              {editable && <button onClick={()=>show({kind:'tags'})}><Tags/>Теги доски</button>}
               {owner && <button onClick={()=>show({kind:'export'})}><Download/>Экспорт доски</button>}
               {owner && <button onClick={()=>show({kind:'import'})}><Upload/>Импорт в доску</button>}
               {editable && <button onClick={()=>show({kind:'lane'})}><Columns3/>Добавить столбец</button>}
@@ -236,7 +242,17 @@ function App() {
             {menu==='filters' && <div className="menu filters">
               <label>Исполнитель<select value={filters.assignee} onChange={e=>setFilters({...filters,assignee:e.target.value})}><option value="">Все</option><option value="0">Не назначен</option>
                 {board.members.map(m=><option key={m.id} value={m.id}>{m.name}{m.phantom?' · Ожидает входа':''}</option>)}</select></label>
-              <label>Метка<select value={filters.label} onChange={e=>setFilters({...filters,label:e.target.value})}><option value="">Все</option>{labels.map(l=><option key={l}>{l}</option>)}</select></label>
+              <div className="filter-tags">
+                <div className="line"><strong>Теги</strong>
+                  <label className="check"><input type="checkbox" checked={filters.untagged}
+                    onChange={e=>setFilters({...filters,tags:[],untagged:e.target.checked,everyTag:false})}/>Без тегов</label>
+                </div>
+                <TagChoices tags={board.tags} ids={activeTags} onChange={tags=>setFilters({...filters,tags,untagged:false})}/>
+                {activeTags.length>1 && <select aria-label="Совпадение тегов" value={filters.everyTag?'all':'any'}
+                  onChange={e=>setFilters({...filters,everyTag:e.target.value==='all'})}>
+                  <option value="any">Любой из выбранных</option><option value="all">Все выбранные</option>
+                </select>}
+              </div>
               <label>Срок<select value={filters.date} onChange={e=>setFilters({...filters,date:e.target.value})}><option value="">Любой</option><option value="today">Сегодня</option><option value="late">Просрочено</option><option value="none">Не указан</option></select></label>
               <div className="line"><button className="soft" onClick={()=>setFilters(emptyFilters)}>Сбросить</button><button className="primary" onClick={()=>setMenu('')}><Check/>Готово</button></div>
             </div>}

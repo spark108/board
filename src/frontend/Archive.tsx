@@ -143,6 +143,7 @@ export function Archive({board,exporting,lane,submit,busy,error,navigate,close}:
                 <span className="grow">{l.name}</span><small>{l.cards}</small>
               </label>)}
             </div>
+            <small>Теги задач и их цвета переносятся вместе со столбцами.</small>
           </section>}
           <section>
             <h3>Дополнительно</h3>

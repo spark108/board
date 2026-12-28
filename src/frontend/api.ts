@@ -4,12 +4,12 @@ export type Session = {me:Person|null; csrf:string; nonce:string; clientId:strin
 export type Info = {id:number; name:string; member:number; public:number; owner:number; favorite:number; role:Role|null; can_invite:number|null}
 export type Directory = {boards:Info[]; invitations:{id:number; name:string; sender:string; role:Role}[]}
 export type Lane = {id:number; name:string; color:string}
-export type Task = {id:number; lane:number; title:string; description:string; assignee:number|null; due:string|null; label:string; version:number; images:number[]}
+export type BoardTag = {id:number; name:string; color:string}
+export type Task = {id:number; lane:number; title:string; description:string; assignee:number|null; due:string|null; tags:number[]; version:number; images:number[]}
 export type Note = {id:number; card:number; author:number; name:string; photo:string|null; body:string; created:number; images:number[]; phantom?:number}
-export type Board = Info & {members:Person[]; lanes:Lane[]; cards:Task[]; comments:Note[]; invites:{id:number; name:string|null; expires:number; role:Role; sender:string}[]}
-export type DialogState = {kind:'directory'|'settings'|'create'|'share'|'inbox'|'join'|'profile'|'card'|'lane'|'import'|'export'|'from-file'; lane?:Lane; card?:Task; due?:string}
+export type Board = Info & {members:Person[]; lanes:Lane[]; tags:BoardTag[]; cards:Task[]; comments:Note[]; invites:{id:number; name:string|null; expires:number; role:Role; sender:string}[]}
+export type DialogState = {kind:'directory'|'settings'|'create'|'share'|'inbox'|'join'|'profile'|'card'|'lane'|'import'|'export'|'from-file'|'tags'; lane?:Lane; card?:Task; due?:string}
 export type Submit = (path:string, data:object, onSuccess?:(value:{id:number;token:string})=>void) => Promise<void>
-export const labels = ['Дизайн','Разработка','Маркетинг','Контент','Аналитика','Команда','Исследование']
 export const colors = ['slate','blue','orange','green','violet','pink']
 export const roles = {viewer:'Только чтение', editor:'Редактирование'}
 export const demoPeople = ['Алексей Орлов','Анна Ким','Иван Смирнов','Мария Соколова','Олег Миронов','Лиза Петрова']
