@@ -2,7 +2,7 @@ import {chromium} from 'playwright'
 import {randomBytes} from 'node:crypto'
 import {execFileSync,spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {rmSync} from 'node:fs'
+import {readFileSync,rmSync} from 'node:fs'
 import {createServer} from 'node:net'
 import assert from 'node:assert/strict'
 
@@ -128,6 +128,7 @@ try {
   await button('Сохранить').click()
   await dialog.waitFor({state:'hidden'})
   assert.equal((await page.request.get(imageURL)).status(),404)
+  await page.waitForFunction(old=>Array.from(document.querySelectorAll('.task-art img')).some(img=>img.src!==old),imageURL)
   assert.notEqual(url+await target.locator('.task-art img').getAttribute('src'),imageURL)
   console.log('OK drag and drop, persisted order, attachment removal')
   await button('Пригласить').click()
@@ -157,6 +158,10 @@ try {
   await button('Создать задачу',guest).waitFor()
   await button('Пригласить',guest).click()
   await button('Создать ссылку на 7 дней',guest).waitFor()
+  await button('Закрыть',guest).click()
+  await guest.getByTitle('Меню доски').click()
+  assert.equal(await button('Экспорт доски',guest).count(),0)
+  assert.equal(await button('Импорт в доску',guest).count(),0)
   console.log('OK invitation through login, viewer, editor, permission to invite')
   await button('Закрыть',dialog).click()
   await button('Мои доски').click()
@@ -177,6 +182,63 @@ try {
   await button('Создать задачу').click()
   assert.ok(await dialog.evaluate(el=>el.scrollWidth===el.clientWidth))
   await button('Закрыть',dialog).click()
+  await page.getByTitle('Настройки столбца — В работе').click()
+  await button('Экспортировать столбец',dialog).click()
+  assert.equal(await dialog.locator('.archive-list input:checked').count(),1)
+  await button('Выбрать все',dialog).click()
+  assert.equal(await dialog.locator('.archive-list input:checked').count(),original.length)
+  assert.ok(await dialog.evaluate(el=>el.scrollWidth===el.clientWidth))
+  if(process.env.DOSKA_SCREENSHOTS) await page.screenshot({path:'../.tools/export.png'})
+  const download=page.waitForEvent('download')
+  await button('Скачать .board',dialog).click()
+  const savedBoard=await download
+  assert.equal(savedBoard.suggestedFilename(),'Запуск_продукта.board')
+  const archive={name:savedBoard.suggestedFilename(),mimeType:'application/zip',buffer:readFileSync(await savedBoard.path())}
+  assert.equal(archive.buffer.slice(0,2).toString(),'PK')
+  const csrf=(await (await page.request.get(url+'api/session')).json()).csrf
+  const headers={'X-CSRF-Token':csrf,'Content-Type':'application/octet-stream'}
+  const part=url+'api/archive/part?size='+archive.buffer.length+'&offset='
+  const startPart=await page.request.post(part+0,{data:archive.buffer.subarray(0,100),headers})
+  const token=(await startPart.json()).token
+  assert.ok(token)
+  const endPart=await page.request.post(part+100,{data:archive.buffer.subarray(100),headers:{...headers,'X-Upload-Token':token}})
+  assert.equal((await endPart.json()).preview.lanes.length,original.length)
+  const guestCsrf=(await (await guest.request.get(url+'api/session')).json()).csrf
+  const guestPost=(path,data)=>guest.request.post(url+'api/archive/'+path,{data,headers:{'X-CSRF-Token':guestCsrf}})
+  assert.equal((await guestPost('import',{token})).status(),422)
+  assert.equal((await guestPost('export',{board:1})).status(),403)
+  await page.getByTitle('Меню доски').click()
+  await button('Новая доска').click()
+  await button('Создать из файла .board').click()
+  await dialog.getByLabel('Файл доски').setInputFiles(archive)
+  await dialog.getByLabel('Название доски').fill('Из архива')
+  await button('Снять выбор',dialog).click()
+  await dialog.locator('.archive-list label').filter({hasText:'В работе'}).click()
+  assert.ok(await dialog.evaluate(el=>el.scrollWidth===el.clientWidth))
+  if(process.env.DOSKA_SCREENSHOTS) await page.screenshot({path:'../.tools/import.png'})
+  await button('Создать доску',dialog).click()
+  await text('Из архива').waitFor()
+  assert.equal(await headings.count(),1)
+  await text('Новая задача с фото',target).waitFor()
+  await target.locator('.task-art').click()
+  await text('1 из 2').waitFor()
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({width:1366,height:920})
+  for(let i=0;i<2;i++) {
+    await page.getByTitle('Меню доски').click()
+    await button('Импорт в доску').click()
+    await dialog.getByLabel('Файл доски').setInputFiles(archive)
+    await button('Импортировать',dialog).waitFor()
+    assert.equal(await dialog.locator('.archive-options input').last().isChecked(),false)
+    if(process.env.DOSKA_SCREENSHOTS && !i) await page.screenshot({path:'../.tools/merge.png'})
+    await button('Импортировать',dialog).click()
+    await dialog.waitFor({state:'hidden'})
+    await lane(original[0]).waitFor()
+    assert.deepEqual(await headings.allTextContents(),original)
+    await text('Доска обновлена из файла').waitFor()
+    assert.equal(await text('Новая задача с фото').count(),1)
+  }
+  console.log('OK .board download, chunk upload, owner and session checks, column selection, new board, gallery, repeated merge')
   await button('Профиль').click()
   await button('Выйти',dialog).click()
   await button('Войти в деморежим').waitFor()

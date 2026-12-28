@@ -20,10 +20,10 @@ export function ThemeToggle({labelled=false}:{labelled?:boolean}) {
     window.dispatchEvent(new Event('themechange'))
   }}>{dark?<Sun/>:<Moon/>}{labelled && label}</button>
 }
-export function Avatar({person, size=28}:{person:Pick<Person,'name'|'photo'>; size?:number}) {
+export function Avatar({person, size=28}:{person:Pick<Person,'name'|'photo'|'phantom'>; size?:number}) {
   const [broken,setBroken] = useState(false)
   const letters = person.name.split(' ').map(s=>s[0]).slice(0,2).join('')
-  return <span className="avatar" style={{width:size,height:size,fontSize:size*.38}} title={person.name}>
+  return <span className={'avatar'+(person.phantom?' pending':'')} style={{width:size,height:size,fontSize:size*.38}} title={person.name+(person.phantom?' · Ожидает входа':'')}>
     {person.photo && !broken ? <img alt={person.name} src={person.photo} referrerPolicy="no-referrer" onError={()=>setBroken(true)}/> : letters}
   </span>
 }

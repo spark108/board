@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {arrayMove} from '@dnd-kit/sortable'
-import {Bell, CalendarDays, Check, ChevronDown, Columns3, Ellipsis, Globe2, LayoutGrid, List, LoaderCircle, LockKeyhole, Plus, Search, Settings2, SlidersHorizontal, Star, UserPlus, Users, X} from 'lucide-react'
+import {Bell, CalendarDays, Check, ChevronDown, Columns3, Download, Ellipsis, Globe2, LayoutGrid, List, LoaderCircle, LockKeyhole, Plus, Search, Settings2, SlidersHorizontal, Star, Upload, UserPlus, Users, X} from 'lucide-react'
 import {ApiError, api, boardHash, day, demoHash, inviteHash, labels, link, type Board, type DialogState, type Directory, type Session, type Submit, type Task} from './api'
 import {Dialogs} from './Dialogs'
 import {GalleryProvider} from './Images'
@@ -21,6 +21,7 @@ function App() {
   const [modal,setModal] = useState<DialogState>()
   const [menu,setMenu] = useState('')
   const [error,setError] = useState('')
+  const [notice,setNotice] = useState('')
   const [loading,setLoading] = useState(true)
   const [busy,setBusy] = useState(false)
   const [mode,setMode] = useState('Доска')
@@ -35,7 +36,7 @@ function App() {
   const editable = board?.role==='editor'
   const canInvite = owner || !!board?.can_invite
 
-  function show(value?:DialogState) {setModal(value);setMenu('');setError('')}
+  function show(value?:DialogState) {setModal(value);setMenu('');setError('');setNotice('')}
   function close() {
     if (inviteHash()) history.replaceState(null,'',link(board?'board/'+board.id:''))
     show()
@@ -99,6 +100,11 @@ function App() {
   }
   useEffect(()=>{void start()},[])
   useEffect(()=>{
+    if (!notice) return
+    const timer=setTimeout(()=>setNotice(''),4000)
+    return ()=>clearTimeout(timer)
+  },[notice])
+  useEffect(()=>{
     if(!me) return
     void load(true)
     const pop = ()=>{resetBoard();void load(true)}
@@ -128,6 +134,7 @@ function App() {
       const value = await api<{id:number;token:string}>(path,data)
       if (current!==epoch.current) return
       onSuccess?.(value)
+      if (path==='archive/import') setNotice(value.id===board?.id?'Доска обновлена из файла':'Доска создана из файла')
       if (current===epoch.current) await load()
     } catch(e) {
       if (current===epoch.current) {
@@ -194,6 +201,7 @@ function App() {
       <button className="profile" aria-label="Профиль" onClick={()=>show({kind:'profile'})}><Avatar person={me} size={36}/><ChevronDown size={16}/></button>
     </header>
     {error && !modal && <div role="alert" className="error toast">{error}<button className="icon" title="Закрыть" onClick={()=>setError('')}><X/></button></div>}
+    {notice && !error && !modal && <div role="status" className="success toast"><Check size={18}/>{notice}</div>}
     {board ? <main className="workspace">
       <div className="board-heading">
         <h1>{board.name}</h1>
@@ -209,6 +217,8 @@ function App() {
             <button className="icon" title="Меню доски" aria-expanded={menu==='board'} onClick={()=>toggle('board')}><Ellipsis/></button>
             {menu==='board' && <div className="menu">
               {owner && <button onClick={()=>show({kind:'settings'})}><Settings2/>Настройки доски</button>}
+              {owner && <button onClick={()=>show({kind:'export'})}><Download/>Экспорт доски</button>}
+              {owner && <button onClick={()=>show({kind:'import'})}><Upload/>Импорт в доску</button>}
               {editable && <button onClick={()=>show({kind:'lane'})}><Columns3/>Добавить столбец</button>}
               <button onClick={()=>show({kind:'share'})}><Users/>Участники</button>
               <CopyButton value={link('board/'+board.id)} label="Ссылка на доску"/>
@@ -225,7 +235,7 @@ function App() {
             <button className={'filter '+(filterCount?'applied':'')} onClick={()=>toggle('filters')} aria-expanded={menu==='filters'}><SlidersHorizontal/>Фильтры{filterCount>0 && ' · '+filterCount}</button>
             {menu==='filters' && <div className="menu filters">
               <label>Исполнитель<select value={filters.assignee} onChange={e=>setFilters({...filters,assignee:e.target.value})}><option value="">Все</option><option value="0">Не назначен</option>
-                {board.members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+                {board.members.map(m=><option key={m.id} value={m.id}>{m.name}{m.phantom?' · Ожидает входа':''}</option>)}</select></label>
               <label>Метка<select value={filters.label} onChange={e=>setFilters({...filters,label:e.target.value})}><option value="">Все</option>{labels.map(l=><option key={l}>{l}</option>)}</select></label>
               <label>Срок<select value={filters.date} onChange={e=>setFilters({...filters,date:e.target.value})}><option value="">Любой</option><option value="today">Сегодня</option><option value="late">Просрочено</option><option value="none">Не указан</option></select></label>
               <div className="line"><button className="soft" onClick={()=>setFilters(emptyFilters)}>Сбросить</button><button className="primary" onClick={()=>setMenu('')}><Check/>Готово</button></div>

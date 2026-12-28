@@ -1,8 +1,9 @@
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react'
-import {ArrowLeft, ArrowRight, Check, ChevronRight, CirclePlus, Globe2, Link2, LockKeyhole, LogOut, MessageSquare, Plus, Send, Trash2, UserPlus, X} from 'lucide-react'
+import {ArrowLeft, ArrowRight, Check, ChevronRight, CirclePlus, Download, FileUp, Globe2, Link2, LockKeyhole, LogOut, MessageSquare, Plus, Send, Trash2, UserPlus, X} from 'lucide-react'
 import {colors, demoPeople, labels, link, roles, type Board, type DialogState, type Directory, type Lane, type Person, type Role, type Submit, type Task} from './api'
 import {Avatar, CopyButton, Modal, Tag, ThemeToggle} from './ui'
 import {Gallery, Upload, usePictures, withImages} from './Images'
+import {Archive} from './Archive'
 
 type Props = {
   modal:DialogState; me:Person; board:Board|null; directory:Directory; error:string; busy:boolean
@@ -35,6 +36,7 @@ function Share({board,change,isOwner:owner}:{board:Board;change:Submit;isOwner:b
     <h3>Участники · {board.members.length}</h3>
     {board.members.map(p=><div key={p.id} className="row member">
       <Avatar person={p} size={32}/><div className="grow">{p.name}
+        {!!p.phantom && <small>Ожидает входа</small>}
         {owner && p.id!==board.owner && <label className="check"><input type="checkbox" checked={!!p.can_invite}
           aria-label={'Может приглашать — '+p.name}
           onChange={e=>change('delegate',{user:p.id,allow:e.target.checked})}/>Может приглашать</label>}
@@ -82,7 +84,7 @@ function TaskForm({board,modal,change,close,busy}:{board:Board;modal:DialogState
     <div className="fields">
       <label>Столбец<select value={draft.lane} onChange={e=>patch({lane:+e.target.value})}>{board.lanes.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
       <label>Исполнитель<select value={draft.assignee || ''} onChange={e=>patch({assignee:+e.target.value || null})}><option value="">Не назначен</option>
-        {board.members.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+        {board.members.map(p=><option key={p.id} value={p.id}>{p.name}{p.phantom?' · Ожидает входа':''}</option>)}
       </select></label>
       <label>Метка<select value={draft.label} onChange={e=>patch({label:e.target.value})}><option value="">Без метки</option>{labels.map(x=><option key={x}>{x}</option>)}</select></label>
       <label>Срок<input type="date" value={draft.due || ''} onChange={e=>patch({due:e.target.value || null})}/></label>
@@ -103,14 +105,14 @@ function TaskForm({board,modal,change,close,busy}:{board:Board;modal:DialogState
     {card.description && <p className="pre">{card.description}</p>}
     <Gallery board={board.id} card={card.id}/>
     <div className="line">
-      <div className="row">{person && <><Avatar person={person}/>{person.name}</>}</div>
+      <div className="row">{person && <><Avatar person={person}/>{person.name}{!!person.phantom && <small>Ожидает входа</small>}</>}</div>
       {card.due && <small>До {new Date(card.due+'T12:00').toLocaleDateString('ru')}</small>}
     </div>
     <h3><MessageSquare/>Комментарии · {comments.length}</h3>
     <div className="comments" ref={bottom}>
       {comments.length===0 && <small>Комментариев пока нет</small>}
       {comments.map(c=><div className="note" key={c.id}><Avatar person={c} size={32}/><div>
-        <strong>{c.name}</strong> <time>{new Date(c.created*1000).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</time>
+        <strong>{c.name}</strong> <time>{c.phantom?'Ожидает входа · ':''}{new Date(c.created*1000).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</time>
         <p className="pre">{c.body}</p><Gallery board={board.id} card={card.id} ids={c.images}/></div></div>)}
     </div>
     {canEdit && <form className="comment-box" onPaste={e=>noteImages.add(Array.from(e.clipboardData.files),0)} onSubmit={e=>{
@@ -125,7 +127,7 @@ function TaskForm({board,modal,change,close,busy}:{board:Board;modal:DialogState
   </>
 }
 
-function LaneForm({lane,lanes,change,close}:{lane?:Lane;lanes:Lane[];change:Submit;close:()=>void}) {
+function LaneForm({lane,lanes,change,close,download}:{lane?:Lane;lanes:Lane[];change:Submit;close:()=>void;download?:()=>void}) {
   const [color,setColor] = useState(lane?.color || 'slate')
   const [target,setTarget] = useState(lane?.id)
   const index = lanes.findIndex(l=>l.id===target)
@@ -144,6 +146,7 @@ function LaneForm({lane,lanes,change,close}:{lane?:Lane;lanes:Lane[];change:Subm
       <span aria-live="polite">{index+1} из {lanes.length}</span>
       <button className="soft" type="button" disabled={index===lanes.length-1} onClick={()=>setTarget(lanes[index+1].id)}>Вправо<ArrowRight/></button>
     </div>}
+    {lane && download && <button type="button" className="soft" onClick={download}><Download/>Экспортировать столбец</button>}
     <div className="line actions">
       {lane && <button className="icon danger" type="button" title="Удалить столбец" onClick={()=>confirm('Удалить столбец?') && change('delete-lane',{lane:lane.id},close)}><Trash2/></button>}
       <button className="primary">{lane?'Сохранить':'Создать столбец'}</button>
@@ -180,10 +183,17 @@ export function Dialogs({modal,me,board,directory,error,busy,show,close,navigate
         })}
         <button className="primary" onClick={()=>show({kind:'create'})}><Plus/>Создать доску</button>
       </>)
+    case 'from-file':
+    case 'import':
+    case 'export':
+      if (modal.kind!=='from-file' && board?.owner!==me.id) return null
+      return <Archive board={modal.kind==='from-file'?null:board} exporting={modal.kind==='export'} lane={modal.lane}
+        busy={busy} submit={submit} navigate={navigate} close={close} error={error}/>
     case 'settings':
     case 'create': {
       const edit = modal.kind==='settings'
       return dialog(edit?'Настройки доски':'Новая доска',<form onSubmit={saveBoard}>
+        {!edit && <button type="button" className="soft" onClick={()=>show({kind:'from-file'})}><FileUp/>Создать из файла .board</button>}
         <label>Название доски<input data-focus name="name" maxLength={80} required defaultValue={edit?board?.name:''} placeholder="Например, Запуск продукта"/></label>
         <div>{['Приватная','Публичная'].map((title,i)=><button type="button" key={title} className={'choice visibility '+(access===!!i?'selected':'')} onClick={()=>setAccess(!!i)}>
           {i?<Globe2/>:<LockKeyhole/>}<div className="grow">{title}<small>{i?'Смотреть могут все вошедшие пользователи':'Доступ только по приглашению'}</small></div>
@@ -218,7 +228,8 @@ export function Dialogs({modal,me,board,directory,error,busy,show,close,navigate
       <button className="soft danger" onClick={logout}><LogOut/>Выйти</button>
     </>)
     case 'share': return board && dialog(board.owner===me.id || board.can_invite?'Участники и приглашения':'Участники',<Share board={board} change={change} isOwner={board.owner===me.id}/>)
-    case 'lane': return board?.role==='editor' && dialog(modal.lane?'Настройки столбца':'Новый столбец',<LaneForm lane={modal.lane} lanes={board.lanes} change={change} close={close}/>)
+    case 'lane': return board?.role==='editor' && dialog(modal.lane?'Настройки столбца':'Новый столбец',<LaneForm lane={modal.lane} lanes={board.lanes} change={change} close={close}
+      download={board.owner===me.id?()=>show({kind:'export',lane:modal.lane}):undefined}/>)
     case 'card': return board && dialog(modal.card?'Задача':'Новая задача',<TaskForm board={board} modal={modal} change={change} close={close} busy={busy}/>,true)
   }
 }
